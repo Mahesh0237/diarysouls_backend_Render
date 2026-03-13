@@ -1,0 +1,9 @@
+[2026-02-25 14:49:50] ERROR: Error while adding user. Error: 
+Invalid `prisma.users.create()` invocation in
+D:\Quadrant_Projects\diarysouls_main\diarysoulsbackend\controllers\userController.js:51:28
+
+  48 const hashedPassword = await bcrypt.hash(password, salt);
+  49 
+  50 // Create new employee
+→ 51 await prisma.users.create(
+Unique constraint failed on the fields: (`id`). File: userController-addUser

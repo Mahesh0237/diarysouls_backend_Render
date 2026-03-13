@@ -1,0 +1,593 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum GenderOptions {
+  Male
+  Female
+  Other
+}
+
+enum Userstatus {
+  Active
+  Inactive
+  Suspended
+}
+
+enum UserType {
+  user
+  employee
+  guest
+}
+
+model Users {
+  id                                BigInt                              @id @default(autoincrement())
+  diaries                           Diaries[]
+  user_type                         UserType?                           @default(user)
+  uuid                              String?                             @unique @db.VarChar(500)
+  name                              String?                             @db.VarChar(255)
+  email                             String?                             @unique @db.VarChar(255)
+  profile_image                     String?
+  profile_image_path                String?
+  password                          String?                             @db.VarChar(255)
+  phone_code                        String?                             @db.VarChar(10)
+  phone                             String?                             @db.VarChar(100)
+  gender                            GenderOptions?
+  users_status                      Userstatus?                         @default(Active)
+  reporting_head_id                 BigInt?
+  role_id                           BigInt?
+  otp                               String?                             @db.VarChar(10)
+  is_verified                       Boolean?                            @default(false)
+  otp_expiry                        DateTime?                           @db.Timestamptz
+  createdAt                         DateTime                            @default(now()) @db.Timestamptz
+  updatedAt                         DateTime?                           @db.Timestamptz
+  joinedAt                          DateTime?                           @db.Timestamptz
+  reporting_head_details            Users?                              @relation("reporting_head", fields: [reporting_head_id], references: [id])
+  subordinate                       Users[]                             @relation("reporting_head")
+  roledetails                       Roles?                              @relation("role", fields: [role_id], references: [id])
+  senderchats                       Chats[]                             @relation("sender")
+  receiverchats                     Chats[]                             @relation("receiver")
+  diarycomments                     Diarycomments[]
+  diaryinvitations_sender           Diaryinvitations[]                  @relation("sender_invitation")
+  diaryinvitations_receiver         Diaryinvitations[]                  @relation("receiver_invitation")
+  Sharediariesbylink                Sharediariesbylink[]
+  SubscriptionDiaries               Subscriptiondiaries[]
+  Siglediarypagelikes               Siglediarypagelikes[]
+  diarylike                         Diarylikes[]
+  Followeddiaries                   Followeddiaries[]
+  usernotification                  Usernotification[]                  @relation("users_notification")
+  Diarypages                        Diarypages[]
+  Userbankaccounts                  Userbankaccounts[]
+  Userwithdrawalrequest             Userwithdrawalrequest[]
+  adminwallet_subscriber            Adminwallettransactionhistory[]     @relation("subscriber")
+  adminwallet_author                Adminwallettransactionhistory[]     @relation("author")
+  Subscriptiondiariespaymenthistory Subscriptiondiariespaymenthistory[]
+
+  @@index([name], name: "users_name_index")
+  @@index([phone_code, phone], name: "users_phone_index")
+  @@map("users")
+}
+
+model Userwallet {
+  id        BigInt    @id @default(autoincrement())
+  user_id   BigInt    @unique @db.BigInt
+  amount    Float?    @default(0)
+  createdAt DateTime  @default(now()) @db.Timestamptz
+  updatedAt DateTime? @db.Timestamptz
+
+  @@map("users_wallet")
+}
+
+model Adminwallet {
+  id        BigInt    @id @default(autoincrement())
+  amount    Float?    @default(0)
+  createdAt DateTime  @default(now()) @db.Timestamptz
+  updatedAt DateTime? @db.Timestamptz
+
+  @@map("admin_wallet")
+}
+
+enum Paymentstatus {
+  Pending
+  Success
+  Failed
+  Cancelled
+}
+
+model Adminwallettransactionhistory {
+  id                            BigInt                             @id @default(autoincrement())
+  uuid                          String?                            @unique @db.VarChar(500)
+  diary_id                      BigInt?
+  subscribed_diary_user_id      BigInt?
+  diary_author_id               BigInt?
+  diary_subscription_payment_id BigInt?
+  total_amount                  Float?                             @default(0)
+  diary_author_share_amount     Float?                             @default(0)
+  admin_share_amount            Float?                             @default(0)
+  createdAt                     DateTime                           @default(now()) @db.Timestamptz
+  updatedAt                     DateTime?                          @db.Timestamptz
+  subscriptionpaymenthistory    Subscriptiondiariespaymenthistory? @relation("AdminToPaymentHistory", fields: [diary_subscription_payment_id], references: [id], onDelete: SetNull)
+  diarydetails                  Diaries?                           @relation(fields: [diary_id], references: [id], onDelete: SetNull)
+  subscriberdetails             Users?                             @relation("subscriber", fields: [subscribed_diary_user_id], references: [id])
+  authordetails                 Users?                             @relation("author", fields: [diary_author_id], references: [id])
+
+  @@map("admin_wallet_transaction_history")
+}
+
+model Subscriptiondiariespaymenthistory {
+  id                      BigInt                          @id @default(autoincrement())
+  diary_id                BigInt?
+  user_id                 BigInt?
+  currency_symbol         String?
+  currency_id             BigInt?
+  amount                  Float?
+  razorpay_order_id       String?                         @unique @db.VarChar(255)
+  currency_type           String?
+  payment_method          String?
+  razorpay_payment_id     String?
+  razorpay_signature      String?
+  status                  Paymentstatus                   @default(Pending)
+  createdAt               DateTime                        @default(now()) @db.Timestamptz
+  updatedAt               DateTime?                       @db.Timestamptz
+  adminwallettransactions Adminwallettransactionhistory[] @relation("AdminToPaymentHistory")
+  diary                   Diaries?                        @relation(fields: [diary_id], references: [id], onDelete: SetNull)
+  user_details            Users?                          @relation(fields: [user_id], references: [id])
+
+  @@map("subscription_diaries_payment_history")
+}
+
+enum Rolestatus {
+  Active
+  Inactive
+}
+
+model Roles {
+  id           BigInt      @id @default(autoincrement())
+  name         String?     @db.VarChar(255)
+  default_role Boolean?    @default(false)
+  status       Rolestatus? @default(Active)
+  soft_delete  Boolean?    @default(false)
+  createdAt    DateTime?   @default(now()) @db.Timestamptz
+  updatedAt    DateTime?   @db.Timestamptz
+  userdetails  Users[]     @relation("role")
+
+  @@index([name], name: "roles_name_index")
+  @@map("roles")
+}
+
+model Rolepermissions {
+  id          BigInt    @id @default(autoincrement())
+  role_id     BigInt?   @db.BigInt
+  permissions String?   @db.Text
+  createdAt   DateTime? @default(now()) @db.Timestamptz
+  updatedAt   DateTime? @db.Timestamptz
+
+  @@index([role_id], name: "rolepermissions_role_id_index")
+  @@map("role_permissions")
+}
+
+model Country {
+  id              BigInt    @id @default(autoincrement())
+  name            String?   @db.VarChar(250)
+  iso3            String?   @db.VarChar(3)
+  iso2            String?   @db.VarChar(2)
+  phone_code      String?   @db.VarChar(10)
+  currency        String?   @db.VarChar(100)
+  currency_symbol String?   @db.VarChar(10)
+  latitude        Decimal?  @db.Decimal(10, 8)
+  longitude       Decimal?  @db.Decimal(11, 8)
+  flag            String?   @db.Text
+  timezone_name   String?   @db.VarChar(255)
+  timezone_utc    String?   @db.VarChar(255)
+  created_at      DateTime  @default(now()) @db.Timestamptz
+  updated_at      DateTime? @db.Timestamptz
+
+  @@index([name], name: "country_name")
+  @@index([phone_code], name: "phone_code")
+  @@map("countries")
+}
+
+enum Diarystatus {
+  Active
+  Inactive
+  Suspended
+}
+
+enum DiaryType {
+  Individual
+  Group
+  Subscription
+}
+
+model Diaries {
+  id                         BigInt                              @id @default(autoincrement())
+  uuid                       String?                             @unique
+  user_id                    BigInt?
+  name                       String?
+  featured_image_url         String?
+  featured_image_path        String?
+  category_id                BigInt?
+  is_private                 Boolean?
+  diary_type                 DiaryType?                          @default(Individual)
+  is_featured_diary          Boolean?                            @default(false)
+  status                     Diarystatus?                        @default(Active)
+  subscription_amount        Float?
+  created_at                 DateTime                            @default(now()) @db.Timestamptz
+  updated_at                 DateTime?                           @db.Timestamptz
+  userdetails                Users?                              @relation(fields: [user_id], references: [id])
+  category_details           Diarycategories?                    @relation(fields: [category_id], references: [id])
+  diarycontent               Diarypages[]
+  diarycomments              Diarycomments[]
+  diaryinvitation            Diaryinvitations[]
+  sharediariesbylink         Sharediariesbylink[]
+  SubscriptionDiaries        Subscriptiondiaries[]
+  Siglediarypagelikes        Siglediarypagelikes[]
+  diarylike                  Diarylikes[]
+  Followeddiaries            Followeddiaries[]
+  subscriptionpaymenthistory Subscriptiondiariespaymenthistory[]
+  adminwallettransactions    Adminwallettransactionhistory[]
+
+  @@index([name], name: "diary_name")
+  @@map("diaries")
+}
+
+// enum Diary_access_status {
+//   free
+//   paid
+// }
+
+enum DiaryPageStatus {
+  Pending
+  Rejected
+  Draft
+  Published
+  Scheduled
+}
+
+model Diarypages {
+  id              BigInt           @id @default(autoincrement())
+  diary_id        BigInt
+  page_no         Int?
+  content         String?          @db.Text
+  featured_image  String?
+  is_publish_date DateTime?        @db.Timestamptz
+  // diary_access_status Diary_access_status? @default(free)
+  view_count      BigInt?          @default(0)
+  share_count     BigInt?          @default(0)
+  added_by        BigInt?
+  status          DiaryPageStatus? @default(Pending)
+  created_at      DateTime         @default(now()) @db.Timestamptz
+  updated_at      DateTime?        @db.Timestamptz
+
+  diary               Diaries               @relation(fields: [diary_id], references: [id], onDelete: Cascade)
+  Siglediarypagelikes Siglediarypagelikes[]
+  diarycomments       Diarycomments[]
+  added_by_details    Users?                @relation(fields: [added_by], references: [id])
+  // diarypageviews      Diarypageviews[]      @relation("DiaryPageToViews")
+
+  @@map("diary_pages")
+}
+
+model Diarycategories {
+  id         BigInt    @id @default(autoincrement())
+  name       String?
+  created_at DateTime  @default(now()) @db.Timestamptz
+  updated_at DateTime? @db.Timestamptz
+  diaries    Diaries[]
+
+  @@map("diary_categories")
+}
+
+model Enquiries {
+  id         BigInt    @id @default(autoincrement())
+  uuid       String?
+  user_id    BigInt?
+  name       String?
+  email      String?
+  mobile     String?
+  message    String?
+  is_guest   Boolean?  @default(true)
+  created_at DateTime  @default(now()) @db.Timestamptz
+  updated_at DateTime? @db.Timestamptz
+
+  @@map("enquiries")
+}
+
+model Team {
+  id                 BigInt    @id @default(autoincrement())
+  uuid               String?   @unique
+  profile_image_url  String?
+  profile_image_path String?
+  name               String?
+  designation        String?
+  experience         String?
+  created_at         DateTime  @default(now()) @db.Timestamptz
+  updated_at         DateTime? @db.Timestamptz
+
+  @@map("team")
+}
+
+model Chats {
+  id              BigInt    @id @default(autoincrement())
+  uid             String?   @db.VarChar(255)
+  sender_id       BigInt?
+  receiver_id     BigInt?
+  message         String?
+  is_read         Boolean   @default(false)
+  file_url        String?   @db.Text
+  file_path       String?   @db.Text
+  file_type       String?   @db.VarChar(255)
+  createdAt       DateTime  @default(now()) @db.Timestamptz
+  updatedAt       DateTime? @db.Timestamptz
+  senderdetails   Users?    @relation("sender", fields: [sender_id], references: [id])
+  receiverdetails Users?    @relation("receiver", fields: [receiver_id], references: [id])
+
+  @@map("chats")
+}
+
+model Diarycomments {
+  id                BigInt          @id @default(autoincrement())
+  diary_id          BigInt
+  single_page_id    BigInt?
+  user_id           BigInt
+  comment           String
+  parent_comment_id BigInt? // For replies (null if it's a top-level comment)
+  likes             Int?            @default(0)
+  created_at        DateTime        @default(now()) @db.Timestamptz
+  updated_at        DateTime?       @db.Timestamptz
+  diary             Diaries?        @relation(fields: [diary_id], references: [id], onDelete: Cascade)
+  user              Users?          @relation(fields: [user_id], references: [id])
+  parentComment     Diarycomments?  @relation("CommentReplies", fields: [parent_comment_id], references: [id])
+  commentReplies    Diarycomments[] @relation("CommentReplies")
+  commentLikes      CommentLike[]   @relation("CommentToLikes")
+  diarypagedetails  Diarypages?     @relation(fields: [single_page_id], references: [id])
+
+  @@map("diary_comments")
+}
+
+model CommentLike {
+  id         BigInt   @id @default(autoincrement())
+  uid        String?  @db.VarChar(255)
+  comment_id BigInt
+  user_id    BigInt
+  created_at DateTime @default(now()) @db.Timestamptz
+
+  comment Diarycomments @relation("CommentToLikes", fields: [comment_id], references: [id])
+
+  @@unique([comment_id, user_id]) // Prevent multiple likes by same user
+  @@map("comment_likes")
+}
+
+enum DiaryInvitationStatus {
+  Pending
+  Accepted
+  Rejected
+}
+
+enum DiaryinvitationType {
+  Private
+  Group
+}
+
+model Diaryinvitations {
+  id          BigInt                 @id @default(autoincrement())
+  uuid        String?                @unique
+  diary_id    BigInt
+  sender_id   BigInt
+  receiver_id BigInt
+  type        DiaryinvitationType?   @default(Private)
+  status      DiaryInvitationStatus? @default(Pending)
+  created_at  DateTime               @default(now()) @db.Timestamptz
+  updated_at  DateTime?              @db.Timestamptz
+
+  diary    Diaries? @relation(fields: [diary_id], references: [id], onDelete: Cascade)
+  sender   Users?   @relation("sender_invitation", fields: [sender_id], references: [id])
+  receiver Users?   @relation("receiver_invitation", fields: [receiver_id], references: [id])
+
+  @@map("diary_invitations")
+}
+
+model Sharediariesbylink {
+  id           BigInt               @id @default(autoincrement())
+  uuid         String?              @unique
+  diary_id     BigInt
+  user_id      BigInt
+  type         DiaryinvitationType? @default(Private)
+  access_token String?              @unique
+  created_at   DateTime             @default(now()) @db.Timestamptz
+  updated_at   DateTime?            @db.Timestamptz
+
+  diary Diaries? @relation(fields: [diary_id], references: [id], onDelete: Cascade)
+  user  Users?   @relation(fields: [user_id], references: [id])
+
+  @@map("shared_diaries_by_link")
+}
+
+model Companyinfo {
+  id              BigInt  @id @default(autoincrement())
+  companyname     String? @db.VarChar(255)
+  address_one     String? @db.Text
+  address_two     String? @db.Text
+  city            String? @db.VarChar(255)
+  state           String? @db.VarChar(255)
+  country         String? @db.VarChar(255)
+  zipcode         String? @db.VarChar(255)
+  phone_code      String?
+  phone           String? @db.VarChar(255)
+  email           String? @db.VarChar(255)
+  white_logo_url  String? @db.VarChar(255)
+  white_logo_path String? @db.VarChar(255)
+  dark_logo_url   String? @db.VarChar(255)
+  dark_logo_path  String? @db.VarChar(255)
+  favicon_url     String? @db.VarChar(255)
+  favicon_path    String? @db.VarChar(255)
+  facebook_url    String? @db.VarChar(255)
+  twitter_url     String? @db.VarChar(255)
+  instagram_url   String? @db.VarChar(255)
+  linkedin_url    String? @db.VarChar(255)
+  youtube_url     String? @db.VarChar(255)
+
+  createdAt DateTime? @default(now()) @db.Timestamptz
+  updatedAt DateTime? @db.Timestamptz
+
+  @@map("company_info")
+}
+
+enum SubscriptionStatus {
+  Active
+  Expired
+  Pending
+}
+
+model Subscriptiondiaries {
+  id                        BigInt              @id @default(autoincrement())
+  uuid                      String?             @unique
+  user_id                   BigInt?
+  diary_id                  BigInt?
+  status                    SubscriptionStatus? @default(Pending)
+  expiry_date               DateTime?           @db.Timestamptz
+  total_amount              Float?              @default(0)
+  diary_author_share_amount Float?              @default(0)
+  admin_share_amount        Float?              @default(0)
+  created_at                DateTime            @default(now()) @db.Timestamptz
+  updated_at                DateTime?           @db.Timestamptz
+
+  userdetails  Users?   @relation(fields: [user_id], references: [id])
+  diarydetails Diaries? @relation(fields: [diary_id], references: [id], onDelete: Cascade)
+
+  @@map("subscription_diaries")
+}
+
+model Siglediarypagelikes {
+  id             BigInt    @id @default(autoincrement())
+  uid            String?   @db.VarChar(255)
+  diary_id       BigInt?
+  single_page_id BigInt?
+  isliked        Boolean?  @default(false)
+  user_id        BigInt
+  created_at     DateTime  @default(now()) @db.Timestamptz
+  updated_at     DateTime? @db.Timestamptz
+
+  userdetails      Users?      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  diarydetails     Diaries?    @relation(fields: [diary_id], references: [id], onDelete: Cascade)
+  diarypagedetails Diarypages? @relation(fields: [single_page_id], references: [id])
+
+  @@unique([user_id, single_page_id], name: "user_page_like_unique")
+  @@map("single_diary_page_likes")
+}
+
+model Diarylikes {
+  id         BigInt    @id @default(autoincrement())
+  uid        String?   @db.VarChar(255)
+  diary_id   BigInt?
+  user_id    BigInt
+  isliked    Boolean?  @default(false)
+  created_at DateTime  @default(now()) @db.Timestamptz
+  updated_at DateTime? @db.Timestamptz
+
+  userdetails  Users?   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  diarydetails Diaries? @relation(fields: [diary_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, diary_id], name: "user_diary_like_unique")
+  @@map("diary_likes")
+}
+
+enum FolloweddiriesStatus {
+  followed
+  unfollowed
+}
+
+model Followeddiaries {
+  id         BigInt                @id @default(autoincrement())
+  uid        String?               @db.VarChar(255)
+  diary_id   BigInt?
+  user_id    BigInt
+  status     FolloweddiriesStatus? @default(unfollowed)
+  created_at DateTime              @default(now()) @db.Timestamptz
+  updated_at DateTime?             @db.Timestamptz
+
+  userdetails  Users?   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  diarydetails Diaries? @relation(fields: [diary_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, diary_id], name: "user_diary_like_unique")
+  @@map("followed_diaries")
+}
+
+model Usernotification {
+  id              BigInt    @id @default(autoincrement())
+  user_id         BigInt
+  message         String?   @db.Text
+  type            String?   @db.VarChar(255)
+  is_read         Boolean?  @default(false)
+  added_by        BigInt?
+  link            String?
+  createdAt       DateTime? @default(now()) @db.Timestamptz
+  updatedAt       DateTime? @db.Timestamptz
+  added_bydetails Users?    @relation("users_notification", fields: [added_by], references: [id])
+
+  @@map("users_notification")
+}
+
+model Diarypageviews {
+  id             BigInt    @id @default(autoincrement())
+  diary_id       BigInt?
+  single_page_id BigInt?
+  user_id        BigInt?
+  user_type      UserType? @default(guest)
+  last_view_date DateTime? @db.Timestamptz
+  session_token  String?
+  created_at     DateTime  @default(now()) @db.Timestamptz
+  updated_at     DateTime? @db.Timestamptz
+  // diarypage      Diarypages? @relation("DiaryPageToViews", fields: [single_page_id], references: [id])
+
+  @@map("diary_page_views")
+}
+
+model Userbankaccounts {
+  id                  BigInt    @id @default(autoincrement())
+  user_id             BigInt
+  account_holder_name String?   @db.VarChar(255)
+  account_no          String?   @db.VarChar(255)
+  ifsc_code           String?   @db.VarChar(255)
+  bank_name           String?   @db.VarChar(255)
+  branch_name         String?   @db.VarChar(255)
+  createdAt           DateTime? @default(now()) @db.Timestamptz
+  updatedAt           DateTime? @db.Timestamptz
+
+  user_details          Users?                  @relation(fields: [user_id], references: [id])
+  Userwithdrawalrequest Userwithdrawalrequest[]
+
+  @@map("user_bank_accounts")
+}
+
+enum WithdrawalRequestStstus {
+  Pending
+  Cancelled
+  Completed
+}
+
+model Userwithdrawalrequest {
+  id                   BigInt                  @id @default(autoincrement())
+  uuid                 String                  @unique @db.VarChar(500)
+  user_id              BigInt
+  amount               Float
+  user_bank_account_id BigInt?
+  status               WithdrawalRequestStstus @default(Pending)
+  transaction_id       String?                 @db.VarChar(255)
+  payment_method       String?                 @db.VarChar(255)
+  receipt_url          String?                 @db.VarChar(255)
+  receipt_path         String?                 @db.VarChar(255)
+  cancel_reason        String?                 @db.Text
+  createdAt            DateTime?               @default(now()) @db.Timestamptz
+  updatedAt            DateTime?               @db.Timestamptz
+
+  user_details      Users?            @relation(fields: [user_id], references: [id])
+  user_bank_details Userbankaccounts? @relation(fields: [user_bank_account_id], references: [id])
+
+  @@map("user_withdrawal_request")
+}
